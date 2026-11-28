@@ -13,7 +13,11 @@ public sealed class ModuleBoundaryTests
         "Organizations",
         "Memberships",
         "RBAC",
-        "AuditLogs"
+        "AuditLogs",
+        "Billing",
+        "Usage",
+        "FeatureFlags",
+        "Notifications"
     ];
 
     [Fact]

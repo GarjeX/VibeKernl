@@ -17,11 +17,21 @@ using SaaS.Api.Modules.Auth.Application;
 using SaaS.Api.Modules.Auth.Contracts;
 using SaaS.Api.Modules.Auth.Endpoints;
 using SaaS.Api.Modules.Auth.Infrastructure;
+using SaaS.Api.Modules.Billing.Application;
+using SaaS.Api.Modules.Billing.Contracts;
+using SaaS.Api.Modules.Billing.Endpoints;
+using SaaS.Api.Modules.Billing.Infrastructure;
+using SaaS.Api.Modules.FeatureFlags.Application;
+using SaaS.Api.Modules.FeatureFlags.Endpoints;
 using SaaS.Api.Modules.Memberships.Endpoints;
+using SaaS.Api.Modules.Notifications.Endpoints;
 using SaaS.Api.Modules.Organizations.Application;
 using SaaS.Api.Modules.Organizations.Endpoints;
 using SaaS.Api.Modules.RBAC.Application;
 using SaaS.Api.Modules.RBAC.Endpoints;
+using SaaS.Api.Modules.Usage.Application;
+using SaaS.Api.Modules.Usage.Contracts;
+using SaaS.Api.Modules.Usage.Endpoints;
 using SaaS.Api.Modules.Users.Endpoints;
 using SaaS.SharedKernel;
 using Scalar.AspNetCore;
@@ -51,6 +61,15 @@ builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton(smtpOptions);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<IAuthPasswordService, AuthPasswordService>();
+
+// Release 2 Services
+builder.Services.AddHybridCache();
+builder.Services.AddSingleton(builder.Configuration.GetSection("Billing").Get<BillingProviderOptions>() ?? new BillingProviderOptions());
+builder.Services.AddSingleton<IBillingProvider, StripeBillingProvider>();
+builder.Services.AddSingleton<IBillingProvider, RazorpayBillingProvider>();
+builder.Services.AddScoped<BillingWebhookProcessor>();
+builder.Services.AddScoped<IQuotaService, QuotaService>();
+builder.Services.AddScoped<FeatureFlagService>();
 
 builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
@@ -150,6 +169,10 @@ app.MapScopesEndpoints();
 app.MapMembersAndInvitationsEndpoints();
 app.MapRbacEndpoints();
 app.MapAuditLogsEndpoints();
+app.MapBillingEndpoints();
+app.MapUsageEndpoints();
+app.MapFeatureFlagsEndpoints();
+app.MapNotificationsEndpoints();
 
 // Apply EF Core migrations (as saas_migrator) and sync PermissionCatalog on startup when DB is reachable
 using (var scope = app.Services.CreateScope())

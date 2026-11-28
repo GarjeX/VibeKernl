@@ -3,6 +3,7 @@ using SaaS.Api.Infrastructure.Persistence;
 using SaaS.Api.Infrastructure.Security;
 using SaaS.Api.Infrastructure.Web;
 using SaaS.Api.Modules.Organizations.Domain;
+using SaaS.Api.Modules.Usage.Contracts;
 using SaaS.SharedKernel;
 using Wolverine;
 
@@ -53,6 +54,7 @@ public static class ScopesEndpoints
             CreateScopeRequest req,
             ITenantContext tenantContext,
             AppDbContext db,
+            IQuotaService quotaService,
             IMessageBus bus,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -61,6 +63,17 @@ public static class ScopesEndpoints
                 return Result.Failure(Error.Validation("scopes.invalid_input", "ScopeType, Name, and Code are required.")).ToProblemResult(httpContext);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var quotaResult = await quotaService.TryConsumeAsync(organizationId, "sub_scopes", 1, req.Code, ct);
+            if (quotaResult.IsFailure)
+            {
+                await tx.RollbackAsync(ct);
+                return Results.Problem(
+                    type: "https://tools.ietf.org/html/rfc9457",
+                    title: "Quota Exceeded",
+                    statusCode: StatusCodes.Status402PaymentRequired,
+                    detail: quotaResult.Error.Message,
+                    extensions: new Dictionary<string, object?> { ["errorCode"] = quotaResult.Error.Code });
+            }
             var normalizedCode = req.Code.Trim().ToUpperInvariant();
             var exists = await db.TenantScopes.AnyAsync(s => s.TenantId == organizationId && s.Code == normalizedCode, ct);
             if (exists)

@@ -4,6 +4,7 @@ using SaaS.Api.Infrastructure.Security;
 using SaaS.Api.Infrastructure.Web;
 using SaaS.Api.Modules.Memberships.Domain;
 using SaaS.Api.Modules.RBAC.Domain;
+using SaaS.Api.Modules.Usage.Contracts;
 using SaaS.SharedKernel;
 using Wolverine;
 
@@ -177,6 +178,7 @@ public static class MembersAndInvitationsEndpoints
             CreateInvitationRequest req,
             ITenantContext tenantContext,
             AppDbContext db,
+            IQuotaService quotaService,
             IMessageBus bus,
             IConfiguration config,
             HttpContext httpContext,
@@ -187,6 +189,17 @@ public static class MembersAndInvitationsEndpoints
                 return Result.Failure(Error.Validation("invitation.invalid_email", "Email is required.")).ToProblemResult(httpContext);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var quotaResult = await quotaService.TryConsumeAsync(organizationId, "users", 1, req.Email, ct);
+            if (quotaResult.IsFailure)
+            {
+                await tx.RollbackAsync(ct);
+                return Results.Problem(
+                    type: "https://tools.ietf.org/html/rfc9457",
+                    title: "Quota Exceeded",
+                    statusCode: StatusCodes.Status402PaymentRequired,
+                    detail: quotaResult.Error.Message,
+                    extensions: new Dictionary<string, object?> { ["errorCode"] = quotaResult.Error.Code });
+            }
 
             var rolePerms = await db.RolePermissions.AsNoTracking()
                 .Where(rp => rp.TenantId == organizationId && rp.RoleId == req.RoleId)

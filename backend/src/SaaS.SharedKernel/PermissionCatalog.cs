@@ -3,7 +3,7 @@ namespace SaaS.SharedKernel;
 public sealed record PermissionDefinition(string Key, string Module, string Description);
 
 /// <summary>
-/// Single source of truth for all Release 1 RBAC permissions ("module.action").
+/// Single source of truth for all RBAC permissions ("module.action").
 /// Synced to PostgreSQL permissions table on startup.
 /// </summary>
 public static class PermissionCatalog
@@ -29,6 +29,15 @@ public static class PermissionCatalog
 
     public const string AuditRead = "audit.read";
 
+    // Release 2 Permissions
+    public const string BillingRead = "billing.read";
+    public const string BillingManage = "billing.manage";
+    public const string UsageRead = "usage.read";
+    public const string FlagsRead = "flags.read";
+    public const string FlagsManage = "flags.manage";
+    public const string NotificationsRead = "notifications.read";
+    public const string NotificationsManage = "notifications.manage";
+
     public const string PlatformOrgsRead = "platform.orgs.read";
     public const string PlatformOrgsManage = "platform.orgs.manage";
 
@@ -49,6 +58,13 @@ public static class PermissionCatalog
         new(RolesManage, "roles", "Create, edit, and delete custom roles"),
         new(RolesAssign, "roles", "Assign or revoke roles on memberships"),
         new(AuditRead, "audit", "Query and inspect tenant audit logs"),
+        new(BillingRead, "billing", "View subscription plan, invoices, and billing summary"),
+        new(BillingManage, "billing", "Manage subscription checkout, upgrades, and cancellations"),
+        new(UsageRead, "usage", "View tenant usage counters and quota limits"),
+        new(FlagsRead, "flags", "Evaluate and view tenant feature flags"),
+        new(FlagsManage, "flags", "Manage tenant feature flag overrides"),
+        new(NotificationsRead, "notifications", "View in-app notifications"),
+        new(NotificationsManage, "notifications", "Manage notification read status and preferences"),
         new(PlatformOrgsRead, "platform", "Inspect organization status across tenants"),
         new(PlatformOrgsManage, "platform", "Suspend or reactivate organizations")
     ];
@@ -63,7 +79,10 @@ public static class PermissionCatalog
                 MembersRead, MembersRemove,
                 InvitationsRead, InvitationsCreate, InvitationsRevoke,
                 RolesRead, RolesManage, RolesAssign,
-                AuditRead
+                AuditRead,
+                BillingRead, BillingManage, UsageRead,
+                FlagsRead, FlagsManage,
+                NotificationsRead, NotificationsManage
             ],
             ["OrganizationAdmin"] =
             [
@@ -72,7 +91,10 @@ public static class PermissionCatalog
                 MembersRead, MembersRemove,
                 InvitationsRead, InvitationsCreate, InvitationsRevoke,
                 RolesRead, RolesManage, RolesAssign,
-                AuditRead
+                AuditRead,
+                BillingRead, BillingManage, UsageRead,
+                FlagsRead, FlagsManage,
+                NotificationsRead, NotificationsManage
             ],
             ["Manager"] =
             [
@@ -80,19 +102,25 @@ public static class PermissionCatalog
                 ScopesRead, ScopesCreate, ScopesUpdate,
                 MembersRead,
                 InvitationsRead, InvitationsCreate,
-                RolesRead
+                RolesRead,
+                UsageRead, FlagsRead,
+                NotificationsRead, NotificationsManage
             ],
             ["Member"] =
             [
                 OrgRead,
                 ScopesRead,
-                MembersRead
+                MembersRead,
+                FlagsRead,
+                NotificationsRead, NotificationsManage
             ],
             ["Viewer"] =
             [
                 OrgRead,
                 ScopesRead,
-                MembersRead
+                MembersRead,
+                FlagsRead,
+                NotificationsRead
             ]
         };
 }

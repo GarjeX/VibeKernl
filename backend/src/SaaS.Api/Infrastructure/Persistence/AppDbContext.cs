@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using SaaS.Api.Modules.AuditLogs.Domain;
 using SaaS.Api.Modules.Auth.Domain;
+using SaaS.Api.Modules.Billing.Domain;
+using SaaS.Api.Modules.FeatureFlags.Domain;
 using SaaS.Api.Modules.Memberships.Domain;
+using SaaS.Api.Modules.Notifications.Domain;
 using SaaS.Api.Modules.Organizations.Domain;
 using SaaS.Api.Modules.RBAC.Domain;
+using SaaS.Api.Modules.Usage.Domain;
 using SaaS.Api.Modules.Users.Domain;
 
 namespace SaaS.Api.Infrastructure.Persistence;
@@ -31,6 +35,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<MembershipRole> MembershipRoles => Set<MembershipRole>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    // Release 2 DbSets
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
+
+    public DbSet<UsageCounter> UsageCounters => Set<UsageCounter>();
+    public DbSet<UsageRecord> UsageRecords => Set<UsageRecord>();
+
+    public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
+    public DbSet<FeatureFlagRule> FeatureFlagRules => Set<FeatureFlagRule>();
+    public DbSet<FeatureFlagHistory> FeatureFlagHistory => Set<FeatureFlagHistory>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -292,6 +313,196 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.MetadataJson).HasColumnName("metadata").HasColumnType("jsonb");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
+        // Release 2 Entities
+        modelBuilder.Entity<Plan>(e =>
+        {
+            e.ToTable("plans");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.Code).HasColumnName("code").HasMaxLength(64).IsRequired();
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(128).IsRequired();
+            e.Property(x => x.MonthlyPriceCents).HasColumnName("monthly_price_cents");
+            e.Property(x => x.AnnualPriceCents).HasColumnName("annual_price_cents");
+            e.Property(x => x.TrialDays).HasColumnName("trial_days");
+            e.Property(x => x.EntitlementsJson).HasColumnName("entitlements").HasColumnType("jsonb");
+            e.Property(x => x.QuotaLimitsJson).HasColumnName("quota_limits").HasColumnType("jsonb");
+            e.Property(x => x.IsActive).HasColumnName("is_active");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<Subscription>(e =>
+        {
+            e.ToTable("subscriptions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.PlanId).HasColumnName("plan_id");
+            e.Property(x => x.Provider).HasColumnName("provider").HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ProviderCustomerId).HasColumnName("provider_customer_id").HasMaxLength(128);
+            e.Property(x => x.ProviderSubscriptionId).HasColumnName("provider_subscription_id").HasMaxLength(128);
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.BillingCycle).HasColumnName("billing_cycle").HasMaxLength(16);
+            e.Property(x => x.CurrentPeriodStart).HasColumnName("current_period_start");
+            e.Property(x => x.CurrentPeriodEnd).HasColumnName("current_period_end");
+            e.Property(x => x.TrialEndsAt).HasColumnName("trial_ends_at");
+            e.Property(x => x.CancelAtPeriodEnd).HasColumnName("cancel_at_period_end");
+            e.Property(x => x.SubscriptionVersion).HasColumnName("subscription_version");
+            e.Property(x => x.LastProviderEventAt).HasColumnName("last_provider_event_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => x.TenantId).IsUnique();
+        });
+
+        modelBuilder.Entity<Invoice>(e =>
+        {
+            e.ToTable("invoices");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
+            e.Property(x => x.InvoiceNumber).HasColumnName("invoice_number").HasMaxLength(64).IsRequired();
+            e.Property(x => x.Provider).HasColumnName("provider").HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ProviderInvoiceId).HasColumnName("provider_invoice_id").HasMaxLength(128);
+            e.Property(x => x.AmountCents).HasColumnName("amount_cents");
+            e.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(8);
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(32);
+            e.Property(x => x.HostedInvoiceUrl).HasColumnName("hosted_invoice_url");
+            e.Property(x => x.IssuedAt).HasColumnName("issued_at");
+            e.Property(x => x.PaidAt).HasColumnName("paid_at");
+            e.HasIndex(x => new { x.TenantId, x.InvoiceNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<PaymentEvent>(e =>
+        {
+            e.ToTable("payment_events");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.Provider).HasColumnName("provider").HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ProviderEventId).HasColumnName("provider_event_id").HasMaxLength(128).IsRequired();
+            e.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(128).IsRequired();
+            e.Property(x => x.ProviderEventCreatedAt).HasColumnName("provider_event_created_at");
+            e.Property(x => x.PayloadJson).HasColumnName("payload").HasColumnType("jsonb");
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ErrorMessage).HasColumnName("error_message");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+            e.HasIndex(x => new { x.Provider, x.ProviderEventId }).IsUnique().HasDatabaseName("ux_payment_events_provider_event_id");
+        });
+
+        modelBuilder.Entity<UsageCounter>(e =>
+        {
+            e.ToTable("usage_counters");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.MetricKey).HasColumnName("metric_key").HasMaxLength(64).IsRequired();
+            e.Property(x => x.PeriodStart).HasColumnName("period_start");
+            e.Property(x => x.PeriodEnd).HasColumnName("period_end");
+            e.Property(x => x.CurrentValue).HasColumnName("current_value");
+            e.Property(x => x.LimitValue).HasColumnName("limit_value");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => new { x.TenantId, x.MetricKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<UsageRecord>(e =>
+        {
+            e.ToTable("usage_records");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.MetricKey).HasColumnName("metric_key").HasMaxLength(64).IsRequired();
+            e.Property(x => x.Delta).HasColumnName("delta");
+            e.Property(x => x.ResourceId).HasColumnName("resource_id").HasMaxLength(128);
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => new { x.TenantId, x.MetricKey, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<FeatureFlag>(e =>
+        {
+            e.ToTable("feature_flags");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasColumnName("key").HasMaxLength(128);
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(150).IsRequired();
+            e.Property(x => x.Description).HasColumnName("description");
+            e.Property(x => x.GlobalDefaultEnabled).HasColumnName("global_default_enabled");
+            e.Property(x => x.RolloutPercentage).HasColumnName("rollout_percentage");
+            e.Property(x => x.TargetPlanCodesJson).HasColumnName("target_plan_codes").HasColumnType("jsonb");
+            e.Property(x => x.Environment).HasColumnName("environment").HasMaxLength(32);
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<FeatureFlagRule>(e =>
+        {
+            e.ToTable("feature_flag_rules");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.FlagKey).HasColumnName("flag_key").HasMaxLength(128).IsRequired();
+            e.Property(x => x.IsEnabled).HasColumnName("is_enabled");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => new { x.TenantId, x.FlagKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<FeatureFlagHistory>(e =>
+        {
+            e.ToTable("feature_flag_history");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.FlagKey).HasColumnName("flag_key").HasMaxLength(128).IsRequired();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.ActorUserId).HasColumnName("actor_user_id");
+            e.Property(x => x.NewValue).HasColumnName("new_value");
+            e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<Notification>(e =>
+        {
+            e.ToTable("notifications");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Category).HasColumnName("category").HasMaxLength(32).IsRequired();
+            e.Property(x => x.Title).HasColumnName("title").HasMaxLength(200).IsRequired();
+            e.Property(x => x.Body).HasColumnName("body").IsRequired();
+            e.Property(x => x.IsRead).HasColumnName("is_read");
+            e.Property(x => x.ReadAt).HasColumnName("read_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => new { x.TenantId, x.IsRead, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<NotificationPreference>(e =>
+        {
+            e.ToTable("notification_preferences");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Category).HasColumnName("category").HasMaxLength(32).IsRequired();
+            e.Property(x => x.InAppEnabled).HasColumnName("in_app_enabled");
+            e.Property(x => x.EmailEnabled).HasColumnName("email_enabled");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            e.HasIndex(x => new { x.TenantId, x.UserId, x.Category }).IsUnique();
+        });
+
+        modelBuilder.Entity<NotificationDelivery>(e =>
+        {
+            e.ToTable("notification_deliveries");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.TenantId).HasColumnName("tenant_id");
+            e.Property(x => x.NotificationId).HasColumnName("notification_id");
+            e.Property(x => x.Channel).HasColumnName("channel").HasMaxLength(32).IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(32).IsRequired();
+            e.Property(x => x.AttemptCount).HasColumnName("attempt_count");
+            e.Property(x => x.LastError).HasColumnName("last_error");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
         });
     }
 }

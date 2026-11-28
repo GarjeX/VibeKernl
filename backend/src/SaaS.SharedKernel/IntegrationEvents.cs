@@ -23,3 +23,21 @@ public sealed record SendEmailIntegrationEvent(
     string Subject,
     string HtmlBody,
     string TextBody);
+
+/// <summary>
+/// Emitted when a tenant quota crosses 80%, 95%, or 100% threshold.
+/// </summary>
+public sealed record QuotaThresholdIntegrationEvent(
+    Guid TenantId,
+    string MetricKey,
+    long CurrentValue,
+    long LimitValue,
+    int ThresholdPercent,
+    DateTimeOffset OccurredAtUtc);
+
+/// <summary>
+/// Emitted when a feature flag or tenant rule changes so HybridCache can invalidate immediately.
+/// </summary>
+public sealed record FeatureFlagUpdatedIntegrationEvent(
+    string FlagKey,
+    Guid? TenantId);
