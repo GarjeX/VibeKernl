@@ -1,0 +1,20 @@
+---
+description: Testing standards for NetArchTest, Testcontainers PostgreSQL RLS, and Playwright tenant-switch E2E
+globs: **/*Tests*/**
+alwaysApply: false
+---
+
+# Testing & Release Gate Rules
+
+1. **Architecture Tests (`SaaS.ArchitectureTests`):**
+   - Use `NetArchTest.Rules` to enforce that modules do not reference other modules' internal `Domain`, `Application`, or `Infrastructure` assemblies/namespaces.
+   - Enforce that `Domain` does not depend on `Infrastructure` or `Endpoints`.
+2. **Integration & RLS Tests (`SaaS.IntegrationTests`):**
+   - Run against real PostgreSQL 18 via `Testcontainers.PostgreSql` (never InMemory or SQLite for RLS tests).
+   - Connect test queries as the non-superuser `saas_app_user` role.
+   - Verify fail-closed behavior: unset `app.current_tenant_id` returns 0 rows and rejects writes; Tenant A cannot read or mutate Tenant B rows.
+3. **Frontend & E2E Tests:**
+   - Use Vitest + Testing Library for unit/hook tests (including `requestOrgId` stale-response rejection).
+   - Use Playwright for E2E tenant-switching verification when UI flows are implemented.
+4. **Gate Discipline:**
+   - All tests must execute and pass after final edits before updating `docs/releases/`.

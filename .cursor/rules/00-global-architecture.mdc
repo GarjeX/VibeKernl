@@ -1,0 +1,17 @@
+---
+description: Global architecture, phase-gating, and verification rules for the Enterprise Multi-Tenant SaaS Platform
+alwaysApply: true
+---
+
+# Global Architecture & Release Discipline
+
+1. **Canonical Rules:** Follow `AGENTS.md` and `docs/MASTER_REFERENCE_SPEC.md` at all times.
+2. **Phase-Gated Execution:** Implement ONLY what is authorized in the active phase/release. Do not scaffold future-release tables, endpoints, or UI screens.
+3. **Zero Unverified Claims:** Never report a task or release as complete based on code generation alone. Run real builds, architecture tests, Testcontainers PostgreSQL tests, and frontend checks, then record observed `PASS`/`FAIL`/`OPEN` status in `docs/releases/`.
+4. **Modular Monolith Boundaries:**
+   - Modules live under `Modules/<Name>/` (`Domain`, `Application`, `Infrastructure`, `Endpoints`, `Contracts`).
+   - Cross-module communication MUST go through `Contracts` or Wolverine integration events—never direct internal `Domain` or `Infrastructure` references.
+5. **Single Source of Truth:**
+   - Permissions are defined in C# `PermissionCatalog` and synced to PostgreSQL.
+   - Frontend API types are generated from ASP.NET Core OpenAPI via `openapi-typescript`.
+6. **Independence of Controls:** Auth -> Membership -> RBAC (`module.action`) -> Plan Entitlement & Atomic Quota -> Feature Flag. A Feature Flag NEVER grants an RBAC permission or bypasses a quota.

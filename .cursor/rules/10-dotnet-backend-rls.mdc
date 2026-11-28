@@ -1,0 +1,22 @@
+---
+description: .NET 10 backend, PostgreSQL RLS, Wolverine outbox, and modular monolith rules
+globs: backend/**/*.cs
+alwaysApply: false
+---
+
+# .NET Backend & PostgreSQL RLS Rules
+
+1. **Tenant Resolution & Session Binding:**
+   - Never trust `tenant_id` or `X-Tenant-Id` from client payloads/headers without verifying active `organization_memberships` for `(userId, organizationId)`.
+   - Bind `ITenantContext` per request and execute every tenant-scoped DB query inside a transaction with `SET LOCAL app.current_tenant_id = '<uuid>'`.
+   - Application runtime connects as non-superuser `saas_app_user` (subject to `FORCE ROW LEVEL SECURITY`); `saas_migrator` is reserved exclusively for EF Core migrations.
+2. **Domain & Validation:**
+   - Validate all incoming commands/requests with `FluentValidation`.
+   - Return `Result<T>` from application handlers and map failures to RFC 9457 `ProblemDetails` at API endpoints.
+   - Use `UUIDv7` (`Guid.CreateVersion7()`) for new entity primary keys.
+3. **Transactional Outbox:**
+   - Persist all domain side-effects (emails, webhooks, audit logs, integration events) in the same PostgreSQL transaction using WolverineFX's durable outbox.
+4. **Modular Boundaries:**
+   - Never reference another module's `Domain`, `Application`, or `Infrastructure` namespaces. Only `Contracts` and `SaaS.SharedKernel` may be referenced across modules.
+5. **Outbound HTTP / Webhooks:**
+   - Use an SSRF-safe `HttpClient` configured with `SocketsHttpHandler.ConnectCallback` IP filtering and `AllowAutoRedirect = false`.
