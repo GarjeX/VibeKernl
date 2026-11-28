@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SaaS.Api/SaaS.Api.csproj" />
+    <Project Path="src/SaaS.SharedKernel/SaaS.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SaaS.ArchitectureTests/SaaS.ArchitectureTests.csproj" />
+    <Project Path="tests/SaaS.IntegrationTests/SaaS.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
